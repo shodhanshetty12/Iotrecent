@@ -1,0 +1,102 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Reports</title>
+  <link rel="stylesheet" href="../styles.css">
+  <style>
+    body { background-image: url('../wallpaper.jpg'); }
+    .container { max-width: 1000px; }
+    table { width: 100%; border-collapse: collapse; margin-top: 15px; }
+    th, td { padding: 8px; border: 1px solid var(--border); text-align: center; }
+    th { background: var(--table-head); }
+    .controls { display:flex; gap:10px; align-items:center; }
+  </style>
+</head>
+<body>
+  <div class="navbar">
+    <a href="../index.html">🏠 Dashboard</a>
+    <a href="pump-control.html">⚙ Pump Control</a>
+    <a href="water-usage.html">💧 Water Usage</a>
+    <a href="status-report.html">📊 Status Report</a>
+    <a href="reports.html">🧾 Reports</a>
+    <a href="settings.html">🔧 Settings</a>
+    <span class="spacer"></span>
+    <label class="toggle"><input type="checkbox" id="themeToggle"> Dark</label>
+  </div>
+
+  <div class="container">
+    <h1>Reports</h1>
+    <div class="controls">
+      <label>Range
+        <select id="range">
+          <option value="daily">Daily</option>
+          <option value="weekly">Weekly</option>
+        </select>
+      </label>
+      <button id="refresh">Refresh</button>
+      <button id="downloadCsv">Download CSV</button>
+      <button id="downloadPdf">Download PDF</button>
+    </div>
+    <table>
+      <thead>
+        <tr>
+          <th>Bucket</th>
+          <th>Avg Moisture</th>
+          <th>Avg Temp</th>
+          <th>Avg Humidity</th>
+          <th>Total Liters</th>
+        </tr>
+      </thead>
+      <tbody id="tbody"></tbody>
+    </table>
+  </div>
+
+  <script>
+    (function(){
+      const el = document.getElementById('themeToggle');
+      const saved = localStorage.getItem('theme') || 'light';
+      if (saved === 'dark') { document.documentElement.setAttribute('data-theme','dark'); if (el) el.checked = true; }
+      if (el) el.addEventListener('change', ()=>{ const mode = el.checked ? 'dark' : 'light'; document.documentElement.setAttribute('data-theme', el.checked ? 'dark' : ''); localStorage.setItem('theme', mode); });
+    })();
+
+    const range = document.getElementById('range');
+    const tbody = document.getElementById('tbody');
+
+    async function load(){
+      try {
+        const r = await fetch(`/api/reports?range=${encodeURIComponent(range.value)}`);
+        if (!r.ok) throw new Error('Failed');
+        const rows = await r.json();
+        tbody.innerHTML = '';
+        rows.forEach(row => {
+          const tr = document.createElement('tr');
+          tr.innerHTML = `
+            <td>${row.bucket}</td>
+            <td>${Number(row.avg_soil_moisture||0).toFixed(1)}</td>
+            <td>${Number(row.avg_temperature||0).toFixed(1)}</td>
+            <td>${Number(row.avg_humidity||0).toFixed(1)}</td>
+            <td>${Number(row.total_liters||0).toFixed(1)}</td>
+          `;
+          tbody.appendChild(tr);
+        });
+      } catch(e) {
+        tbody.innerHTML = '<tr><td colspan="5">Failed to load report</td></tr>';
+      }
+    }
+
+    document.getElementById('refresh').addEventListener('click', load);
+    document.getElementById('downloadCsv').addEventListener('click', ()=>{
+      window.location.href = `/api/reports?range=${encodeURIComponent(range.value)}&export=csv`;
+    });
+    document.getElementById('downloadPdf').addEventListener('click', ()=>{
+      window.location.href = `/api/reports?range=${encodeURIComponent(range.value)}&export=pdf`;
+    });
+
+    load();
+  </script>
+</body>
+</html>
+
+
